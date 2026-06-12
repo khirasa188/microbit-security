@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>防犯システム監視</title>
+</head>
+
+<body>
+
+<h2>防犯システム監視</h2>
+
+<button onclick="connect()">micro:bit接続</button>
+
+<div id="log"></div>
+
+<script>
+
+// ★あなたのApps Script URL
+const URL = "https://script.google.com/macros/s/XXXXXXXXXXXXXXXXXXXXXXXXXXXX/exec";
+
+// 受信バッファ
+let buffer = "";
+
+// 接続状態
+let connected = false;
+
+async function connect() {
+
+    if (connected) {
+        alert("すでに接続されています");
+        return;
+    }
+
+    try {
+
+        const port = await navigator.serial.requestPort();
+
+        await port.open({ baudRate: 115200 });
+
+        connected = true;
+
+        document.getElementById("log").innerHTML +=
+            "<br>接続成功";
+
+        const reader = port.readable.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+
+            const { value, done } = await reader.read();
+
+            if (done) break;
+
+            buffer += decoder.decode(value);
+
+            let lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (let line of lines) {
+
+                line = line.replace(/\r/g, "").trim();
+
+                if (line !== "ALARM" && line !== "STOP") {
+                    continue;
+                }
+
+                let statusJP =
+                    (line === "ALARM")
+                    ? "異常あり"
+                    : "解除";
+
+                document.getElementById("log").innerHTML +=
+                    "<br>受信 : " + statusJP;
+
+                fetch(
+                    URL + "?status=" + encodeURIComponent(statusJP),
+                    {
+                        mode: "no-cors"
+                    }
+                );
+
+            }
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "エラー名 : " + error.name +
+            "\n内容 : " + error.message
+        );
+
+        connected = false;
+
+    }
+}
+
+</script>
+
+</body>
+
+</html>
